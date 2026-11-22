@@ -1,11 +1,14 @@
-Containerization & Docker Report
+# Containerization & Docker Report
 
-1. Overview
+## 1. Overview
 
-This report documents the containerization setup for Spring PetClinic (FabrizioCozzolino/spring-petclinic), covering single-container hygiene, multi-container orchestration with Docker Compose, and automated DockerHub publishing via GitHub Actions.
+This report documents the containerization setup for **Spring PetClinic** (`FabrizioCozzolino/spring-petclinic`), covering single-container hygiene, multi-container orchestration via Docker Compose, and automated multi-architecture image publishing to **DockerHub** (`fabriziocozzolino/spring-petclinic`) through GitHub Actions.
 
-2. Dockerfile & Hygiene Best Practices
+---
 
+## 2. Dockerfile & Container Hygiene
+
+```dockerfile
 FROM eclipse-temurin:21-jre-jammy
 ENV SERVER_PORT=8080
 WORKDIR /app
@@ -14,22 +17,22 @@ RUN useradd -m -u 1001 petclinicuser && chown -R petclinicuser:petclinicuser /ap
 USER petclinicuser
 EXPOSE 8080
 CMD ["java", "-jar", "app.jar"]
+```
 
+### Anti-Patterns Avoided & Security Best Practices
 
-Anti-Patterns Avoided
+- **Pinned Base Image (No `:latest`)**: Uses `eclipse-temurin:21-jre-jammy` (JRE-only slim runtime) to ensure reproducible builds and minimize the OS/package attack surface.
+- **No Hardcoded Secrets**: Database credentials are injected externally at runtime via environment variables and `.env` (excluded via `.gitignore`), never baked into image layers.
+- **Least-Privilege Execution (`USER`)**: Switches from `root` to an unprivileged dedicated user (`petclinicuser`, UID `1001`), mitigating container breakout and privilege-escalation risks.
+- **`COPY` Instead of `ADD`**: Avoids implicit archive unpacking or remote URL fetching side effects.
+- **Exec-Form `CMD`**: Uses JSON array syntax (`["java", "-jar", "app.jar"]`) so the JVM runs as `PID 1` and handles `SIGTERM` signals cleanly for graceful shutdown.
+- **Minimal Build Context (`.dockerignore`)**: Excludes `.git`, `src`, `target/surefire-reports`, and local IDE files so only the compiled JAR enters the Docker build context.
 
-No :latest Base Image: Explicitly pinned to eclipse-temurin:21-jre-jammy (JRE-only slim image) to guarantee deterministic builds and reduce attack surface.
+---
 
-No Hardcoded Secrets: Database credentials are injected externally via environment variables and .env (excluded from Git), never baked into image layers.
+## 3. Multi-Container Orchestration (`docker-compose.yml`)
 
-Least-Privilege Execution (USER): Instead of running as root, the container switches to an unprivileged user (petclinicuser, UID 1001), mitigating container breakout risks.
-
-COPY instead of ADD: Prevents implicit archive extraction or remote URL fetching side effects.
-
-Exec-Form CMD: Uses JSON array syntax (["java", "-jar", "app.jar"]) so the JVM runs as PID 1 and properly receives Unix signals (SIGTERM) for graceful shutdown.
-
-3. Multi-Container Orchestration (docker-compose.yml)
-
+```yaml
 services:
   db:
     image: mysql:8.0.36
@@ -74,24 +77,21 @@ services:
 
 volumes:
   db_data:
+```
 
+### Dependability Mechanisms
 
-Dependability Mechanisms
+- **Data Durability**: The named volume `db_data` decouples database persistence from container lifecycle, preserving records across `docker compose down` and container restarts.
+- **Health-Gated Startup Ordering**: `depends_on` with `condition: service_healthy` prevents `petclinic-web` from failing connection pool initialization before MySQL is ready to accept queries.
+- **Application Readiness Probe**: `/actuator/health` verifies that Spring Boot, Hibernate, and the database connection pool are operational.
+- **Automatic Fault Recovery**: `restart: on-failure` automatically recovers crashed containers without manual intervention.
 
-Data Durability: The named volume db_data decouples MySQL storage from container lifecycle, ensuring data survives docker compose down.
+---
 
-Health Checks & Startup Ordering: depends_on with condition: service_healthy prevents web from failing at startup while MySQL initializes.
+## 4. Automated DockerHub Publishing (`docker-build.yml`)
 
-Fault Recovery: restart: on-failure automatically restarts crashed containers.
-
-4. Reference Workflow Audit (docker-build.yml)
-
-Trigger Mechanism: Uses workflow_run listening to types: [completed] on the CI workflow (main branch), combined with an if: github.event.workflow_run.conclusion == 'success' guard so broken code is never packaged into an image.
-
-Secrets Management: Authenticates to DockerHub via docker/login-action reading encrypted GitHub Actions secrets (${{ secrets.DOCKER_USERNAME }} and ${{ secrets.DOCKER_PASSWORD }} Personal Access Token).
-
-Multi-Platform Support: Uses Docker Buildx with platforms: linux/amd64,linux/arm64 to generate multi-architecture manifests compatible with both x86_64 cloud servers and ARM64 devices.
-
-Caching: Optimizes build latency at two levels: Maven dependency caching (~/.m2) and GitHub Actions Buildx layer caching (cache-from: type=gha, cache-to: type=gha,mode=max).
-
-Metadata Handling: Uses docker/metadata-action to automatically generate OCI labels and image tags (latest and commit SHA tags) dynamically at build time.
+- **Gated CI Trigger (`workflow_run`)**: Triggered only upon `completed` runs of `Java CI Pipeline` on `main` with `if: github.event.workflow_run.conclusion == 'success'`, guaranteeing that unverified or failing builds are never published to DockerHub.
+- **Encrypted Registry Credentials**: Authenticates against DockerHub via `docker/login-action` using encrypted repository secrets (`DOCKER_USERNAME` and `DOCKER_PASSWORD` Personal Access Token).
+- **Multi-Architecture Builds (`Buildx`)**: Builds and pushes multi-platform manifests (`linux/amd64`, `linux/arm64`) to `fabriziocozzolino/spring-petclinic`, ensuring compatibility across x86_64 cloud nodes and ARM64 hosts.
+- **Two-Layer Build Caching**: Combines Maven dependency caching (`~/.m2`) with GitHub Actions Buildx layer caching (`cache-from: type=gha`, `cache-to: type=gha,mode=max`) to reduce build times.
+- **Deterministic Tagging & OCI Metadata**: Uses `docker/metadata-action` to attach OCI labels and publish both `latest` and commit-SHA tags for full traceability.

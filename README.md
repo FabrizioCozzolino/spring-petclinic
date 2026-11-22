@@ -21,5 +21,8 @@
 Unit tests are implemented using **JUnit 6.1.3** and **Mockito 5.24.0** following the **FIRST** principles (Fast, Independent, Repeatable, Self-validating, Thorough), with automated quality gates enforced via **JaCoCo 0.8.15** and **PITest 1.17.4**:
 
 - Run unit tests and enforce JaCoCo quality gates (`Line >= 80%`, `Branch >= 75%`, `Class = 100%`):
+
   ```bash
   mvnw clean verify -Dtest="!*IntegrationTests"
+  ```
+  
