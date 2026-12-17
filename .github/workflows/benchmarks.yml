@@ -12,7 +12,7 @@ jobs:
 
     services:
       amber-jpt:
-        image: antoniotrovato/amber-jpt-service:latest
+        image: fabry01/amber-jpt-service:latest
         ports:
           - 5001:5001
         options: --memory=6g
