@@ -521,8 +521,14 @@
         </pluginManagement>
       </build>
     </profile>
-    <profile>
+        <profile>
       <id>benchmark</id>
+      <repositories>
+        <repository>
+          <id>local-jmh-repo</id>
+          <url>file://${project.basedir}/libs</url>
+        </repository>
+      </repositories>
       <dependencies>
         <!-- JMH & AMBER Microbenchmarking -->
         <dependency>
@@ -537,6 +543,7 @@
           <scope>provided</scope>
         </dependency>
       </dependencies>
+
       <build>
         <plugins>
           <plugin>
