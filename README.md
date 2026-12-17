@@ -9,9 +9,11 @@
 
 - [Lab 1: CI/CD Pipeline Documentation](CICD.md)
 - [Lab 2a: Containerization & Docker Report](Docker.md)
+- [Lab 2b: Orchestration (Kubernetes)](Orchestration.md)
 - [Lab 3: Unit Testing Report (JUnit 6 & Mockito 5)](Testing.md)
 - [Lab 4a: Code Coverage Report (JaCoCo)](Coverage.md)
 - [Lab 4b: Mutation Testing Report (PITest)](Mutation.md)
+- [Lab 5: Formal Verification (JML/OpenJML)](Verification.md)
 - [Lab 6: Microbenchmarking Report (JMH, JU2JMH & AMBER)](Benchmarking.md)
 - [Lab 7: Code Security and Analysis Strategy](Security.md)
 - [Lab 8: Secret Scanning, Vulnerability Management & Code Quality](Security_and_Quality.md)
